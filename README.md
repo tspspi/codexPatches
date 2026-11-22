@@ -2,7 +2,7 @@
 
 This repository contains the local patches in the FreeBSD `misc/codex` build deployed as `codex-0.166.0_2` on tsp7. The source of record for this snapshot is `192.168.1.173:/usr/ports/misc/codex`. Use these files as an overlay on the matching FreeBSD port for upstream `rust-v0.166.0`.
 
-Copy the files into the port's `files/` directory before patching a fresh work tree. The four BSD apply-patch files retain the local changes that were already present in the build host's port baseline. Use the versions here when they overlap with the baseline. The deployed package also used `PORTREVISION=2` and `CARGO_PROFILE_RELEASE_LTO=false` in the port Makefile.
+Copy the files into the port's `files/` directory before patching a fresh work tree. The deployed package also used `PORTREVISION=2` and `CARGO_PROFILE_RELEASE_LTO=false` in the port Makefile.
 
 ## Watcher fixes
 
@@ -11,16 +11,12 @@ Copy the files into the port's `files/` directory before patching a fresh work t
 | `patch-cargo-crates_kqueue-1.1.1_src_lib.rs` | Deduplicates filename watches before opening them and closes every matching descriptor on removal, including watches that failed before kernel registration. |
 | `patch-cargo-crates_notify-8.2.0_src_kqueue.rs` | Tracks explicit roots and their recursive mode, preserves shared descendants during unwatch, rolls back partial registration, and keeps create and move handling within recursive roots. |
 
-## Build and BSD apply-patch support
+## Build
 
 | Patch in `files/` | Behavior |
 | --- | --- |
 | `patch-codex-rs_chatgpt_src_lib.rs` | Raises the ChatGPT crate's compiler recursion limit to 512. |
 | `patch-codex-rs_core_Cargo.toml` | Adds the backend client dependency used to check quota recovery. |
-| `patch-codex-rs_core_src_tools_handlers_apply__patch.rs` | Shares a BSD filesystem-context decision between apply-patch verification paths. It applies to local FreeBSD and OpenBSD environments whose policy already grants full disk reads. |
-| `patch-codex-rs_core_src_tools_runtimes_apply__patch.rs` | Uses the same filesystem-context decision when executing an apply-patch request. |
-| `patch-codex-rs_core_src_tools_runtimes_apply__patch__tests.rs` | Covers the local BSD apply-patch filesystem-context decision. |
-| `patch-codex-rs_core_tests_suite_apply__patch__cli.rs` | Includes FreeBSD in the portable-path assertion for apply-patch turn diffs. |
 
 ## Responses retries
 
@@ -46,4 +42,4 @@ Copy the files into the port's `files/` directory before patching a fresh work t
 
 ## Verification
 
-All 20 files reverse-applied in a dry run against the patched source used for `codex-0.166.0_2`. The package installed on tsp7 has SHA-256 `4eab4d112548b039685fc213ec0946be390be9519a5c49a891325b923400c2b3`. The installed binaries passed package checksum and dependency verification, the FreeBSD watcher regressions, and a live Responses request.
+All 16 files reverse-applied in a dry run against the patched source used for `codex-0.166.0_2`. The package installed on tsp7 has SHA-256 `4eab4d112548b039685fc213ec0946be390be9519a5c49a891325b923400c2b3`. The installed binaries passed package checksum and dependency verification, the FreeBSD watcher regressions, and a live Responses request.
