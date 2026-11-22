@@ -1,8 +1,8 @@
 # Codex patches
 
-This repository contains the local patches in the FreeBSD `misc/codex` build deployed as `codex-0.166.0_2` on tsp7. The source of record for this snapshot is `192.168.1.173:/usr/ports/misc/codex`. Use these files as an overlay on the matching FreeBSD port for upstream `rust-v0.166.0`.
+This repository contains patches in the FreeBSD `misc/codex` build I am personally using. They fix some problems with long running goals as well as FreeBSD environment. At the moment they target codex `0.166.0`.
 
-Copy the files into the port's `files/` directory before patching a fresh work tree. The deployed package also used `PORTREVISION=2` and `CARGO_PROFILE_RELEASE_LTO=false` in the port Makefile.
+Copy the files into the port's `files/` directory before patching a fresh work tree. In addition I am building with `CARGO_PROFILE_RELEASE_LTO=false` to massivly speed up the build (especially preventing to rebuild v8 all the time).
 
 ## Watcher fixes
 
@@ -40,6 +40,3 @@ Copy the files into the port's `files/` directory before patching a fresh work t
 | `patch-codex-rs_tui_src_history__cell_mcp__storage.rs` | Keeps small results in memory under a shared budget and spills large results to temporary files without retaining open file descriptors. |
 | `patch-codex-rs_tui_src_history__cell_mcp__storage__tests.rs` | Covers round-trip content, temporary-file cleanup, error status, and missing spill files. |
 
-## Verification
-
-All 16 files reverse-applied in a dry run against the patched source used for `codex-0.166.0_2`. The package installed on tsp7 has SHA-256 `4eab4d112548b039685fc213ec0946be390be9519a5c49a891325b923400c2b3`. The installed binaries passed package checksum and dependency verification, the FreeBSD watcher regressions, and a live Responses request.
