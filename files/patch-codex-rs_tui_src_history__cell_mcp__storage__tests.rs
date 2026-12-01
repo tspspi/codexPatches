@@ -1,6 +1,6 @@
 --- /dev/null
 +++ codex-rs/tui/src/history_cell/mcp_storage_tests.rs
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,90 @@
 +use super::*;
 +use crate::history_cell::mcp::result::McpResultKind;
 +use codex_protocol::mcp::CallToolResult;
@@ -76,4 +76,18 @@
 +            32 * 1024
 +        );
 +    }
++}
++
++#[test]
++fn mcp_and_other_transcript_payloads_share_the_same_budget() {
++    let stored: Vec<_> = (0..300)
++        .map(|_| crate::transcript_storage::StoredPayload::new("x".repeat(32768), 32768))
++        .collect();
++    let wire: CallToolResult = serde_json::from_value(json!({
++        "content": [{"type": "text", "text": "x".repeat(32768)}]
++    }))
++    .expect("valid tool result");
++    let mcp = StoredMcpToolResult::new(McpToolResult::new(wire, McpResultKind::Standard));
++    assert!(matches!(mcp, StoredMcpToolResult::Disk { .. }));
++    assert_eq!(stored.len(), 300);
 +}

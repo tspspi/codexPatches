@@ -1,22 +1,17 @@
 --- /dev/null
 +++ codex-rs/tui/src/history_cell/mcp_storage.rs
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,102 @@
 +//! Spill large transcript results without truncating their contents or keeping file handles open.
 +
 +use super::result::McpToolResult;
++use crate::transcript_storage::{release, reserve};
 +use std::borrow::Cow;
 +use std::fs::File;
 +use std::io;
 +use std::io::BufReader;
 +use std::io::BufWriter;
 +use std::io::Write;
-+use std::sync::atomic::AtomicUsize;
-+use std::sync::atomic::Ordering;
 +use tempfile::TempPath;
-+
-+const MAX_RESIDENT_RESULT_BYTES: usize = 64 * 1024;
-+const MAX_RESIDENT_TRANSCRIPT_BYTES: usize = 8 * 1024 * 1024;
-+static RESIDENT_TRANSCRIPT_BYTES: AtomicUsize = AtomicUsize::new(0);
 +
 +#[derive(Debug)]
 +pub(super) enum StoredMcpToolResult {
@@ -34,14 +29,7 @@
 +impl StoredMcpToolResult {
 +    pub(super) fn new(result: McpToolResult) -> Self {
 +        let bytes = result.retained_text_bytes();
-+        if bytes <= MAX_RESIDENT_RESULT_BYTES
-+            && RESIDENT_TRANSCRIPT_BYTES
-+                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |used| {
-+                    used.checked_add(bytes)
-+                        .filter(|total| *total <= MAX_RESIDENT_TRANSCRIPT_BYTES)
-+                })
-+                .is_ok()
-+        {
++        if reserve(bytes) {
 +            return Self::Resident {
 +                result,
 +                charged_bytes: bytes,
@@ -111,7 +99,7 @@
 +impl Drop for StoredMcpToolResult {
 +    fn drop(&mut self) {
 +        if let Self::Resident { charged_bytes, .. } = self {
-+            RESIDENT_TRANSCRIPT_BYTES.fetch_sub(*charged_bytes, Ordering::Relaxed);
++            release(*charged_bytes);
 +        }
 +    }
 +}

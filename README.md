@@ -37,6 +37,45 @@ Copy the files into the port's `files/` directory before patching a fresh work t
 | `patch-codex-rs_tui_src_history__cell_mcp.rs` | Routes completed MCP results through transcript storage and reloads them for display. |
 | `patch-codex-rs_tui_src_history__cell_mcp__preview.rs` | Renders previews from reloaded MCP results and surfaces read errors. |
 | `patch-codex-rs_tui_src_history__cell_mcp__result.rs` | Adds serialization and retained-byte accounting for MCP result content and display data. |
-| `patch-codex-rs_tui_src_history__cell_mcp__storage.rs` | Keeps small results in memory under a shared budget and spills large results to temporary files without retaining open file descriptors. |
+| `patch-codex-rs_tui_src_history__cell_mcp__storage.rs` | Shares the transcript payload budget with patches and completed commands; spills large MCP results without retaining open file descriptors. |
 | `patch-codex-rs_tui_src_history__cell_mcp__storage__tests.rs` | Covers round-trip content, temporary-file cleanup, error status, and missing spill files. |
 
+
+The history-cell payload budget is 8 MiB across completed command output, patch changes,
+and MCP results, with a 64 KiB maximum for an individually resident payload. Large
+payloads use private temporary files, released when their history cells are dropped.
+Rendering, expansion, raw-text search and copy reload the complete payload as needed;
+completed command line counts remain available without reopening the spill file.
+Spill failures retain the full payload in memory and log a warning. Read failures are
+shown in the transcript rather than silently replacing missing content with empty text.
+
+| Patch in `files/` | Behavior |
+| --- | --- |
+| `patch-codex-rs_tui_src_lib.rs` | Registers shared transcript storage. |
+| `patch-codex-rs_tui_src_transcript__storage.rs` | Shares resident-byte accounting, spills serialized payloads, owns temporary-file cleanup, and iterates reloaded command lines without a second full line vector. |
+| `patch-codex-rs_tui_src_transcript__storage__tests.rs` | Covers budget exhaustion, Unicode/CRLF iteration, cleanup, missing files, failed spills, and many large historical payloads. |
+| `patch-codex-rs_tui_src_exec__cell_model.rs` | Stores finalized command output on disk when over budget; preserves live output and complete expanded output. |
+| `patch-codex-rs_tui_src_history__cell_patches.rs` | Stores full patch changes through the shared budget and reloads them for summaries and hyperlinks. |
+| `patch-codex-rs_tui_src_history__cell_patches__tests.rs` | Covers large patch rendering and visible storage errors. |
+| `patch-codex-rs_tui_src_app__server__session_history.rs` | Adds forward export paging without changing the UI's history cursor. |
+| `patch-codex-rs_tui_src_app_transcript__export.rs` | Streams file exports through an atomic temporary file; processes bounded history pages and spools one turn to disk for review filtering. Clipboard export uses the same paging but retains the final clipboard string. |
+| `patch-codex-rs_tui_src_app_transcript__export__tests.rs` | Checks unchanged Markdown, incremental writing and writer errors. |
+| `patch-codex-rs_tui_src_app_tests_session__lifecycle__requests.rs` | Checks ordered export across multiple pages, review filtering, unchanged UI pagination, and legacy-server fallback. |
+
+These are bounds on retained tool payloads, not on the entire process. Decoding and
+rendering an individual item still require transient memory. The existing layout
+cache has its own 8 MiB limit (and permits one oversized visible entry). Small cell
+metadata, separately hydrated turn snapshots, and other conversation content remain
+outside this budget. Clipboard export
+must hold its final text in memory, and legacy servers retain the previous complete
+history-loading fallback. Temporary storage must remain available for the session.
+
+Apply the updated complete patch set to a fresh port work tree; the two MCP storage
+patches replace their earlier versions. Do not apply the old and new versions of the
+same patch in sequence. Use `PORTREVISION=3` for the November 26 rebuild (`0.166.0_3`).
+Building and packaging these patches does not install or replace a running Codex process.
+
+Validation: 311 focused tests passed. In an isolated synthetic test with 60 patch
+results and 60 completed command outputs, settled live-heap growth decreased from
+161.7 MiB to 13.3 MiB. This checks the retention mechanism; it does not establish
+a fixed ceiling on whole-process memory or qualify multi-day production behavior.
